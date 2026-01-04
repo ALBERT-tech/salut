@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пиксельный салют</title>
+    <style>
+        body { margin:0; background:#000; overflow:hidden; }
+        canvas { display:block; }
+        button { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); padding:15px 30px; font-size:18px; z-index:10; cursor:pointer; }
+    </style>
+</head>
+<body>
+    <button onclick="launchFirework()">Запустить салют</button>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const particles = [];
+        const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
+        
+        let audioContext;
+        let audioBuffer;
+        let isPlaying = false;
+
+        // Инициализация Web Audio API
+        async function initAudio() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Загружаем локальный файл музыки
+                const response = await fetch('Rick_Astley_-_Together_Forever_48000866.mp3');
+                const arrayBuffer = await response.arrayBuffer();
+                audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                console.log('Музыка загружена успешно');
+            } catch (error) {
+                console.log('Ошибка загрузки аудио:', error);
+            }
+        }
+
+        function playMusic() {
+            if (!audioContext || !audioBuffer || isPlaying) return;
+            
+            isPlaying = true;
+            const source = audioContext.createBufferSource();
+            source.buffer = audioBuffer;
+            source.loop = true;
+            source.connect(audioContext.destination);
+            source.start(0);
+        }
+
+        class Particle {
+            constructor(x, y, vx, vy, color, size) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.size = size;
+                this.life = 100;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.1;
+                this.life--;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+            }
+        }
+
+        function createFirework() {
+            const x = Math.random() * canvas.width;
+            const y = canvas.height * 0.2 + Math.random() * canvas.height * 0.4;
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            const particleCount = 80;
+
+            for (let i = 0; i < particleCount; i++) {
+                const angle = (Math.PI * 2 * i) / particleCount;
+                const velocity = 2 + Math.random() * 4;
+                particles.push(new Particle(
+                    x, y,
+                    Math.cos(angle) * velocity,
+                    Math.sin(angle) * velocity,
+                    color,
+                    4 + Math.random() * 4
+                ));
+            }
+        }
+
+        function launchFirework() {
+            createFirework();
+            playMusic();
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0,0,0,0.1)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach((p, i) => {
+                p.update();
+                p.draw();
+                if (p.life <= 0) particles.splice(i, 1);
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Инициализируем аудио при первом клике на страницу
+        window.addEventListener('click', () => {
+            if (!audioContext) initAudio();
+        }, { once: true });
+
+        animate();
+    </script>
+</body>
+</html>
